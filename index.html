@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>凱文の單字本</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            transition: background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        .animate-shake { animation: shake 0.2s ease-in-out 0s 2; }
+
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .btn-active:active { transform: scale(0.96); }
+        
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+        }
+
+        input:focus { outline: none; }
+        button:disabled { cursor: not-allowed; opacity: 0.4; }
+
+        .theme-transition { transition: all 0.4s ease; }
+    </style>
+</head>
+<body class="max-w-lg mx-auto min-h-screen relative overflow-x-hidden">
+
+    <div id="app"></div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- 資料庫區 ---
+        const kanaData = {
+            seion: [
+                { h: 'あ', k: 'ア', r: 'a' }, { h: 'い', k: 'イ', r: 'i' }, { h: 'う', k: 'ウ', r: 'u' }, { h: 'え', k: 'エ', r: 'e' }, { h: 'お', k: 'オ', r: 'o' },
+                { h: 'か', k: 'カ', r: 'ka' }, { h: 'き', k: 'キ', r: 'ki' }, { h: 'く', k: 'ク', r: 'ku' }, { h: 'け', k: 'ケ', r: 'ke' }, { h: 'こ', k: 'コ', r: 'ko' },
+                { h: 'さ', k: 'サ', r: 'sa' }, { h: 'し', k: 'シ', r: 'shi' }, { h: 'す', k: 'ス', r: 'su' }, { h: 'せ', k: 'セ', r: 'se' }, { h: 'そ', k: 'ソ', r: 'so' },
+                { h: 'た', k: 'タ', r: 'ta' }, { h: 'ち', k: 'チ', r: 'chi' }, { h: 'つ', k: 'ツ', r: 'tsu' }, { h: 'て', k: 'テ', r: 'te' }, { h: 'と', k: 'ト', r: 'to' },
+                { h: 'な', k: 'ナ', r: 'na' }, { h: 'に', k: 'ニ', r: 'ni' }, { h: 'ぬ', k: 'ヌ', r: 'nu' }, { h: 'ね', k: 'ネ', r: 'ne' }, { h: 'の', k: 'ノ', r: 'no' },
+                { h: 'は', k: 'ハ', r: 'ha' }, { h: 'ひ', k: 'ヒ', r: 'hi' }, { h: 'ふ', k: 'フ', r: 'fu' }, { h: 'へ', k: 'ヘ', r: 'he' }, { h: 'ほ', k: 'ホ', r: 'ho' },
+                { h: 'ま', k: '馬', r: 'ma' }, { h: 'み', k: 'ミ', r: 'mi' }, { h: 'む', k: 'ム', r: 'mu' }, { h: 'め', k: 'メ', r: 'me' }, { h: 'も', k: 'モ', r: 'mo' },
+                { h: 'や', k: 'ヤ', r: 'ya' }, { h: '', k: '', r: '' }, { h: 'ゆ', k: 'ユ', r: 'yu' }, { h: '', k: '', r: '' }, { h: 'よ', k: 'ヨ', r: 'yo' },
+                { h: 'ら', k: '拉', r: 'ra' }, { h: 'り', k: '利', r: 'ri' }, { h: 'る', k: '路', r: 'ru' }, { h: 'れ', k: '勒', r: 're' }, { h: 'ろ', k: '洛', r: 'ro' },
+                { h: 'わ', k: '瓦', r: 'wa' }, { h: '', k: '', r: '' }, { h: '', k: '', r: '' }, { h: '', k: '', r: '' }, { h: 'を', k: 'ヲ', r: 'wo' },
+                { h: 'ん', k: 'ン', r: 'n' }
+            ],
+            dakuon: [
+                { h: 'が', k: 'ガ', r: 'ga' }, { h: 'ぎ', k: 'ギ', r: 'gi' }, { h: 'ぐ', k: 'グ', r: 'gu' }, { h: 'げ', k: 'ゲ', r: 'ge' }, { h: 'ご', k: 'ゴ', r: 'go' },
+                { h: 'ざ', k: 'ザ', r: 'za' }, { h: 'じ', k: 'ジ', r: 'ji' }, { h: 'ず', k: 'ズ', r: 'zu' }, { h: 'ぜ', k: 'ゼ', r: 'ze' }, { h: 'ぞ', k: 'ゾ', r: 'zo' },
+                { h: 'だ', k: 'ダ', r: 'da' }, { h: 'ぢ', k: 'ヂ', r: 'ji' }, { h: 'づ', k: 'ヅ', r: 'zu' }, { h: 'で', k: 'デ', r: 'de' }, { h: 'ど', k: 'ド', r: 'do' },
+                { h: 'ば', k: 'バ', r: 'ba' }, { h: 'び', k: 'ビ', r: 'bi' }, { h: 'ぶ', k: 'ブ', r: 'bu' }, { h: 'べ', k: 'ベ', r: 'be' }, { h: 'ぼ', k: 'ボ', r: 'bo' },
+                { h: 'ぱ', k: '巴', r: 'pa' }, { h: 'ぴ', k: 'ピ', r: 'pi' }, { h: 'ぷ', k: '普', r: 'pu' }, { h: 'ぺ', k: '佩', r: 'pe' }, { h: 'ぽ', k: '波', r: 'po' }
+            ],
+            yoon: [
+                { h: 'きゃ', k: 'キャ', r: 'kya' }, { h: 'きゅ', k: 'キュ', r: 'kyu' }, { h: 'きょ', k: 'キョ', r: 'kyo' },
+                { h: 'しゃ', k: 'シャ', r: 'sha' }, { h: 'しゅ', k: 'シュ', r: 'shu' }, { h: 'しょ', k: 'ショ', r: 'sho' },
+                { h: 'ちゃ', k: 'チャ', r: 'cha' }, { h: 'ちゅ', k: 'チュ', r: 'chu' }, { h: 'ちょ', k: 'チョ', r: 'cho' },
+                { h: 'にゃ', k: 'ニャ', r: 'nya' }, { h: 'にゅ', k: 'ニュ', r: 'nyu' }, { h: 'にょ', k: 'ニョ', r: 'nyo' },
+                { h: 'ひゃ', k: 'ヒャ', r: 'hya' }, { h: 'ひゅ', k: 'ヒュ', r: 'hyu' }, { h: 'ひょ', k: 'ヒョ', r: 'hyo' },
+                { h: 'みゃ', k: 'ミャ', r: 'mya' }, { h: 'みゅ', k: 'ミュ', r: 'myu' }, { h: 'みょ', k: 'ミョ', r: 'myo' },
+                { h: 'りゃ', k: '利亞', r: 'rya' }, { h: 'りゅ', k: '利由', r: 'ryu' }, { h: 'りょ', k: '利約', r: 'ryo' },
+                { h: 'ぎゃ', k: 'ギャ', r: 'gya' }, { h: 'ぎゅ', k: 'ギュ', r: 'gyu' }, { h: 'ぎょ', k: 'ギョ', r: 'gyo' },
+                { h: 'じゃ', k: 'ジャ', r: 'ja' }, { h: 'じゅ', k: 'ジュ', r: 'ju' }, { h: 'じょ', k: 'ジョ', r: 'jo' },
+                { h: 'びゃ', k: 'ビャ', r: 'bya' }, { h: 'びゅ', k: 'ビュ', r: 'byu' }, { h: 'びょ', k: 'ビョ', r: 'byo' },
+                { h: 'ぴゃ', k: 'ピャ', r: 'pya' }, { h: 'ぴゅ', k: 'ピュ', r: 'pyu' }, { h: 'ぴょ', k: 'ピョ', r: 'pyo' }
+            ]
+        };
+
+        // --- 狀態管理區 ---
+        let state = {
+            language: null,
+            view: 'home',
+            darkMode: false,
+            words: { en: [], jp: [] },
+            kanaType: 'hiragana',
+            kanaCategory: 'seion',
+            showModeSelection: false,
+            usedQuizIds: {},
+            quiz: { currentWord: null, userInput: '', feedback: null, showAnswer: false, mode: 'langToCn' },
+            kanaQuiz: { currentKana: null, userInput: '', feedback: null, showAnswer: false, type: 'hiragana', direction: 'toRomaji' },
+            searchTerm: '',
+            newWordInput: '',
+            newTransInput: '',
+            duplicateError: false,
+            user: null,
+            isSyncing: false
+        };
+
+        // --- Firebase 初始化 ---
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        async function initAuth() {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            state.user = user;
+            if (user) {
+                // 登入後開始同步
+                const userDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'settings', 'vocabulary');
+                onSnapshot(userDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        state.words = data.words || { en: [], jp: [] };
+                        state.usedQuizIds = data.usedQuizIds || {};
+                        render();
+                    } else {
+                        // 如果雲端沒資料，嘗試從 localStorage 轉移
+                        const savedVocab = localStorage.getItem('kevin_vocab_v8');
+                        if (savedVocab) {
+                            state.words = JSON.parse(savedVocab);
+                            saveToCloud();
+                        }
+                    }
+                }, (error) => {
+                    console.error("同步失敗:", error);
+                });
+            }
+            render();
+        });
+
+        async function saveToCloud() {
+            if (!state.user || state.isSyncing) return;
+            state.isSyncing = true;
+            try {
+                const userDocRef = doc(db, 'artifacts', appId, 'users', state.user.uid, 'settings', 'vocabulary');
+                await setDoc(userDocRef, {
+                    words: state.words,
+                    usedQuizIds: state.usedQuizIds,
+                    updatedAt: Date.now()
+                });
+                // 同時備份到本地
+                localStorage.setItem('kevin_vocab_v8', JSON.stringify(state.words));
+            } catch (e) {
+                console.error("雲端存檔失敗:", e);
+            } finally {
+                state.isSyncing = false;
+                render();
+            }
+        }
+
+        // --- 全域函式綁定 ---
+        window.toggleDarkMode = () => {
+            state.darkMode = !state.darkMode;
+            localStorage.setItem('kevin_dark', state.darkMode);
+            render();
+        };
+
+        window.setLanguage = (lang) => { state.language = lang; state.view = 'home'; render(); };
+        window.setView = (v) => { 
+            state.view = v; 
+            state.showModeSelection = false; 
+            state.newWordInput = state.newTransInput = state.searchTerm = ''; 
+            state.duplicateError = false; 
+            render(); 
+        };
+
+        window.speak = (text) => {
+            if (!window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = state.language === 'en' ? 'en-US' : 'ja-JP';
+            utterance.rate = 0.85;
+            window.speechSynthesis.speak(utterance);
+        };
+
+        window.updateInput = (input, field) => {
+            state[field] = input.value;
+            if (field === 'newWordInput') {
+                state.duplicateError = state.words[state.language].some(w => w.word.toLowerCase() === input.value.trim().toLowerCase());
+            }
+            const addBtn = document.getElementById('addBtn');
+            if (addBtn) {
+                const isValid = state.newWordInput.trim() && state.newTransInput.trim() && !state.duplicateError;
+                addBtn.disabled = !isValid;
+                addBtn.innerText = state.duplicateError ? "單字已存在" : "確認新增";
+                addBtn.className = `w-full py-6 rounded-[35px] font-black text-xl transition-all ${isValid ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-500/20' : 'bg-slate-200 text-slate-400 opacity-50'}`;
+            }
+        };
+
+        window.addWord = async () => {
+            if (!state.newWordInput || !state.newTransInput || state.duplicateError) return;
+            state.words[state.language].unshift({ id: Date.now(), word: state.newWordInput.trim(), translation: state.newTransInput.trim() });
+            await saveToCloud();
+            const btn = document.getElementById('addBtn');
+            if(btn) { btn.innerText = "儲存成功 ✨"; btn.className = "w-full py-6 rounded-[35px] font-black text-xl bg-green-500 text-white shadow-lg"; }
+            setTimeout(() => setView('add'), 800);
+        };
+
+        window.removeWord = async (id) => { 
+            state.words[state.language] = state.words[state.language].filter(w => w.id !== id); 
+            await saveToCloud();
+            renderLibraryList(); 
+        };
+
+        window.startQuiz = (mode) => {
+            const list = state.words[state.language];
+            if (list.length === 0) return;
+            const key = `${state.language}-${mode}`;
+            const used = state.usedQuizIds[key] || [];
+            let avail = list.filter(w => !used.includes(w.id));
+            let target = avail.length === 0 ? list[Math.floor(Math.random() * list.length)] : avail[Math.floor(Math.random() * avail.length)];
+            state.usedQuizIds[key] = avail.length === 0 ? [target.id] : [...used, target.id];
+            state.quiz = { currentWord: target, userInput: '', feedback: null, showAnswer: false, mode: mode };
+            state.view = 'quiz';
+            saveToCloud(); 
+            render();
+        };
+
+        window.checkAnswer = () => {
+            const expected = state.quiz.mode === 'langToCn' ? state.quiz.currentWord.translation : state.quiz.currentWord.word;
+            const isCorrect = state.quiz.userInput.trim().toLowerCase() === expected.toLowerCase();
+            state.quiz.feedback = isCorrect ? 'correct' : 'wrong';
+            state.quiz.showAnswer = true;
+            if (isCorrect) speak(state.quiz.currentWord.word);
+            render();
+        };
+
+        window.startKanaQuiz = (type, dir) => {
+            const all = [...kanaData.seion, ...kanaData.dakuon, ...kanaData.yoon].filter(k => k.h !== '');
+            state.kanaQuiz = { currentKana: all[Math.floor(Math.random() * all.length)], userInput: '', feedback: null, showAnswer: false, type: type, direction: dir };
+            state.view = 'kanaQuiz';
+            render();
+        };
+
+        window.checkKanaAnswer = () => {
+            const q = state.kanaQuiz;
+            const expected = q.direction === 'toRomaji' ? q.currentKana.r : (q.type === 'hiragana' ? q.currentKana.h : q.currentKana.k);
+            state.kanaQuiz.feedback = q.userInput.trim().toLowerCase() === expected.toLowerCase() ? 'correct' : 'wrong';
+            state.kanaQuiz.showAnswer = true;
+            if (state.kanaQuiz.feedback === 'correct') speak(q.currentKana.h);
+            render();
+        };
+
+        // --- 渲染邏輯 ---
+        const Header = (title) => {
+            const bg = state.darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-100';
+            return `
+            <div class="flex items-center justify-between p-4 ${bg} border-b sticky top-0 z-20 theme-transition">
+                <button onclick="setView('home')" class="p-2 -ml-2 text-indigo-400 flex items-center group btn-active">
+                    <i data-lucide="chevron-left"></i><span class="font-bold ml-1">返回</span>
+                </button>
+                <div class="flex flex-col items-center">
+                    <h1 class="text-lg font-black tracking-tight">${title}</h1>
+                    ${state.isSyncing ? '<span class="text-[8px] text-indigo-400 animate-pulse">正在同步...</span>' : ''}
+                </div>
+                <div class="w-10"></div>
+            </div>`;
+        };
+
+        function renderLibraryList() {
+            const listContainer = document.getElementById('libraryList');
+            if (!listContainer) return;
+            const list = state.words[state.language].filter(w => w.word.toLowerCase().includes(state.searchTerm.toLowerCase()) || w.translation.includes(state.searchTerm));
+            const cardBg = state.darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-white';
+            
+            listContainer.innerHTML = list.length > 0 ? list.map(w => `
+                <div class="${cardBg} p-6 rounded-[30px] shadow-sm border-2 flex items-center justify-between slide-up mb-4 theme-transition">
+                    <div class="flex-1">
+                        <div class="flex items-center space-x-3 mb-1">
+                            <span class="font-black text-2xl tracking-tight">${w.word}</span>
+                            <button onclick="speak('${w.word}')" class="p-2.5 ${state.darkMode ? 'bg-slate-700 text-indigo-400' : 'bg-indigo-50 text-indigo-500'} rounded-xl btn-active"><i data-lucide="volume-2" size="18"></i></button>
+                        </div>
+                        <p class="text-gray-400 font-bold text-base">${w.translation}</p>
+                    </div>
+                    <button onclick="removeWord(${w.id})" class="p-4 text-slate-300 hover:text-red-400 btn-active"><i data-lucide="trash-2" size="20"></i></button>
+                </div>`).join('') : `<p class="text-center py-20 text-gray-400 font-bold">空空如也 (·•᷄‎ࡇ•᷅ )</p>`;
+            lucide.createIcons();
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            if (!app) return;
+            document.body.className = `max-w-lg mx-auto min-h-screen relative theme-transition ${state.darkMode ? 'bg-slate-900 text-white' : 'bg-slate-50 text-gray-800'}`;
+            const cardBg = state.darkMode ? 'bg-slate-800 shadow-2xl' : 'bg-white shadow-2xl';
+
+            if (!state.language) {
+                app.innerHTML = `
+                <div class="flex flex-col items-center justify-start min-h-screen p-6 pt-12 text-center fade-in">
+                    <div class="w-full max-w-sm ${cardBg} rounded-[45px] p-10 relative theme-transition">
+                        <div class="flex justify-end mb-6">
+                            <button onclick="toggleDarkMode()" class="p-3 ${state.darkMode ? 'bg-slate-700 text-amber-400' : 'bg-slate-100 text-indigo-400'} rounded-2xl btn-active theme-transition">
+                                <i data-lucide="${state.darkMode ? 'sun' : 'moon'}" size="20"></i>
+                            </button>
+                        </div>
+                        <div class="mb-8 bg-gradient-to-br from-indigo-500 to-purple-600 w-20 h-20 rounded-[28px] flex items-center justify-center mx-auto text-white shadow-xl animate-bounce">
+                            <i data-lucide="award" size="40"></i>
+                        </div>
+                        <h1 class="text-3xl font-black mb-10 tracking-tight">凱文の單字本</h1>
+                        <div class="space-y-4">
+                            <button onclick="setLanguage('en')" class="w-full py-5 ${state.darkMode ? 'bg-slate-700 border-slate-600' : 'bg-white border-slate-50'} rounded-3xl font-black shadow-lg border-2 hover:border-indigo-400 flex items-center justify-center space-x-4 btn-active">
+                                <i data-lucide="globe" class="text-indigo-500"></i><span class="text-xl">English</span>
+                            </button>
+                            <button onclick="setLanguage('jp')" class="w-full py-5 ${state.darkMode ? 'bg-slate-700 border-slate-600' : 'bg-white border-slate-50'} rounded-3xl font-black shadow-lg border-2 hover:border-rose-400 flex items-center justify-center space-x-4 btn-active">
+                                <i data-lucide="heart" class="text-rose-500"></i><span class="text-xl">日本語</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+            } else if (state.view === 'home') {
+                app.innerHTML = `
+                <div class="flex flex-col min-h-screen p-6 pt-8 fade-in">
+                    <div class="flex justify-between items-center mb-8">
+                        <div>
+                            <h2 class="text-3xl font-black tracking-tighter">凱文の單字本</h2>
+                            <p class="text-[10px] ${state.user ? 'text-green-500' : 'text-orange-500'} font-bold">雲端同步：${state.user ? '已連線' : '同步中...'}</p>
+                        </div>
+                        <button onclick="state.language=null; render();" class="p-4 ${state.darkMode ? 'bg-slate-800 text-indigo-400' : 'bg-white text-indigo-400'} rounded-[24px] shadow-xl btn-active"><i data-lucide="refresh-cw"></i></button>
+                    </div>
+                    <div class="space-y-4 pb-10">
+                        ${state.language === 'jp' ? `
+                        <button onclick="setView('kana')" class="w-full ${cardBg} rounded-[30px] p-6 flex items-center justify-between border-2 ${state.darkMode ? 'border-slate-700' : 'border-orange-50'} btn-active theme-transition">
+                            <div class="flex items-center space-x-5">
+                                <div class="bg-orange-500/10 p-4 rounded-2xl text-orange-500"><i data-lucide="music" size="28"></i></div>
+                                <span class="font-black text-lg">50音基礎表</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="text-orange-200"></i>
+                        </button>
+                        <button onclick="startKanaQuiz('hiragana', 'toRomaji')" class="w-full ${cardBg} rounded-[30px] p-6 flex items-center justify-between border-2 ${state.darkMode ? 'border-slate-700' : 'border-red-50'} btn-active theme-transition">
+                            <div class="flex items-center space-x-5">
+                                <div class="bg-red-500/10 p-4 rounded-2xl text-red-500"><i data-lucide="zap" size="28"></i></div>
+                                <span class="font-black text-lg">50音挑戰賽</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="text-red-200"></i>
+                        </button>` : ''}
+                        <button onclick="setView('add')" class="w-full ${cardBg} rounded-[30px] p-6 flex items-center justify-between btn-active border-2 ${state.darkMode ? 'border-slate-700' : 'border-transparent'} theme-transition">
+                            <div class="flex items-center space-x-5">
+                                <div class="bg-indigo-500/10 p-4 rounded-2xl text-indigo-500"><i data-lucide="plus" size="28"></i></div>
+                                <span class="font-black text-lg">新增單字</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="text-indigo-200"></i>
+                        </button>
+                        <button onclick="state.showModeSelection=true; render();" ${state.words[state.language].length === 0 ? 'disabled' : ''} class="w-full ${cardBg} rounded-[30px] p-6 flex items-center justify-between btn-active border-2 ${state.darkMode ? 'border-slate-700' : 'border-transparent'} ${state.words[state.language].length === 0 ? 'opacity-40' : ''} theme-transition">
+                            <div class="flex items-center space-x-5">
+                                <div class="bg-green-500/10 p-4 rounded-2xl text-green-500"><i data-lucide="book-open" size="28"></i></div>
+                                <span class="font-black text-lg text-left">開始複習</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="text-green-200"></i>
+                        </button>
+                        <button onclick="setView('library')" class="w-full ${cardBg} rounded-[30px] p-6 flex items-center justify-between btn-active border-2 ${state.darkMode ? 'border-slate-700' : 'border-transparent'} theme-transition">
+                            <div class="flex items-center space-x-5">
+                                <div class="bg-purple-500/10 p-4 rounded-2xl text-purple-500"><i data-lucide="layers" size="28"></i></div>
+                                <span class="font-black text-lg">單字圖書館</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="text-purple-200"></i>
+                        </button>
+                    </div>
+                    ${state.showModeSelection ? `
+                    <div class="fixed inset-0 modal-overlay z-50 flex items-center justify-center p-6">
+                        <div class="w-full max-w-sm ${cardBg} rounded-[40px] p-8 pb-10 shadow-2xl slide-up border border-slate-700/30">
+                            <h3 class="text-xl font-black mb-8 text-center">凱文，想怎麼考？</h3>
+                            <div class="space-y-4">
+                                <button onclick="startQuiz('langToCn')" class="w-full p-6 ${state.darkMode ? 'bg-slate-700' : 'bg-slate-50'} rounded-[24px] flex items-center justify-between btn-active group">
+                                    <div class="flex items-center space-x-4">
+                                        <div class="bg-indigo-400/20 p-3 rounded-xl text-indigo-400"><i data-lucide="languages" size="20"></i></div>
+                                        <span class="font-black">外文 → 中文</span>
+                                    </div>
+                                    <i data-lucide="chevron-right" size="18"></i>
+                                </button>
+                                <button onclick="startQuiz('cnToLang')" class="w-full p-6 ${state.darkMode ? 'bg-slate-700' : 'bg-slate-50'} rounded-[24px] flex items-center justify-between btn-active group">
+                                    <div class="flex items-center space-x-4">
+                                        <div class="bg-green-400/20 p-3 rounded-xl text-green-400"><i data-lucide="pencil" size="20"></i></div>
+                                        <span class="font-black">中文 → 外文</span>
+                                    </div>
+                                    <i data-lucide="chevron-right" size="18"></i>
+                                </button>
+                                <button onclick="state.showModeSelection=false; render();" class="w-full pt-4 text-gray-500 font-bold text-sm btn-active">取消</button>
+                            </div>
+                        </div>
+                    </div>` : ''}
+                </div>`;
+            } else if (state.view === 'kana') {
+                const isYoon = state.kanaCategory === 'yoon';
+                const headerBg = state.darkMode ? 'bg-slate-800' : 'bg-white';
+                app.innerHTML = `<div class="flex flex-col h-screen fade-in">${Header('50音基礎表')}
+                    <div class="p-3 ${headerBg} space-y-3 theme-transition shadow-sm">
+                        <div class="flex space-x-2">
+                            <button onclick="state.kanaType='hiragana'; render();" class="flex-1 py-3 rounded-xl font-black transition-all ${state.kanaType==='hiragana' ? 'bg-indigo-600 text-white shadow-lg' : (state.darkMode ? 'bg-slate-700 text-slate-400' : 'bg-slate-50 text-slate-400')}">平假名</button>
+                            <button onclick="state.kanaType='katakana'; render();" class="flex-1 py-3 rounded-xl font-black transition-all ${state.kanaType==='katakana' ? 'bg-indigo-600 text-white shadow-lg' : (state.darkMode ? 'bg-slate-700 text-slate-400' : 'bg-slate-50 text-slate-400')}">片假名</button>
+                        </div>
+                        <div class="flex w-full space-x-2">
+                            ${['seion', 'dakuon', 'yoon'].map(cat => `
+                                <button onclick="state.kanaCategory='${cat}'; render();" class="flex-1 py-2.5 rounded-xl font-bold transition-all ${state.kanaCategory===cat ? 'bg-orange-500 text-white shadow-md' : (state.darkMode ? 'bg-slate-700 text-slate-400 border border-slate-600' : 'bg-slate-50 text-slate-400 border border-slate-200')}">
+                                    ${cat === 'seion' ? '清音' : cat === 'dakuon' ? '濁/半濁' : '拗音'}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="flex-1 overflow-y-auto p-4 pb-10 no-scrollbar">
+                        <div class="grid ${isYoon ? 'grid-cols-3' : 'grid-cols-5'} gap-3">
+                            ${kanaData[state.kanaCategory].map(k => k.h ? `
+                                <button onclick="speak('${k.h}')" class="aspect-square ${cardBg} rounded-2xl shadow-sm flex flex-col items-center justify-center border-2 ${state.darkMode ? 'border-slate-700' : 'border-white'} btn-active theme-transition">
+                                    <span class="${isYoon ? 'text-2xl' : 'text-3xl'} font-black">${state.kanaType === 'hiragana' ? k.h : k.k}</span>
+                                    <span class="text-[10px] font-black text-gray-400 uppercase">${k.r}</span>
+                                </button>` : `<div class="aspect-square ${state.darkMode ? 'bg-slate-800/20' : 'bg-slate-100/20'} rounded-2xl"></div>`).join('')}
+                        </div>
+                    </div></div>`;
+            } else if (state.view === 'add') {
+                const inputClass = `w-full p-6 ${state.darkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-100 border-transparent text-gray-800'} rounded-[24px] text-xl font-black border-4 focus:bg-transparent transition-all`;
+                app.innerHTML = `<div class="flex flex-col min-h-screen fade-in">${Header('新增單字')}<div class="p-8 space-y-8"><div class="space-y-6"><div class="space-y-3"><label class="text-xs font-black text-indigo-400 uppercase tracking-widest block ml-1">New Word</label><input oninput="updateInput(this, 'newWordInput')" type="text" placeholder="${state.language === 'en' ? 'Apple' : 'りんご'}" class="${inputClass} ${state.duplicateError ? 'border-red-500/50' : 'focus:border-indigo-400/30'}"></div><div class="space-y-3"><label class="text-xs font-black text-indigo-400 uppercase tracking-widest block ml-1">Translation</label><input oninput="updateInput(this, 'newTransInput')" type="text" placeholder="蘋果" class="${inputClass} focus:border-indigo-400/30"></div></div><button id="addBtn" onclick="addWord()" disabled class="w-full py-6 rounded-[35px] font-black text-xl bg-slate-200 text-slate-400 opacity-50 btn-active transition-all tracking-widest">確認新增</button></div></div>`;
+            } else if (state.view === 'library') {
+                app.innerHTML = `<div class="flex flex-col h-screen fade-in">${Header('單字圖書館')}<div class="p-5 ${state.darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-100'} border-b sticky top-[65px] z-10 theme-transition"><div class="relative"><i data-lucide="search" class="absolute left-5 top-5 text-gray-400" size="20"></i><input type="text" oninput="state.searchTerm=this.value; renderLibraryList()" placeholder="搜尋收藏..." class="w-full pl-14 pr-6 py-5 ${state.darkMode ? 'bg-slate-700 text-white' : 'bg-slate-100 text-gray-800'} rounded-[24px] border-none font-bold text-lg shadow-inner focus:ring-4 focus:ring-indigo-500/10"></div></div><div id="libraryList" class="flex-1 overflow-y-auto p-5 pb-10 no-scrollbar"></div></div>`;
+                renderLibraryList();
+            } else if (state.view === 'quiz' || state.view === 'kanaQuiz') {
+                const isKana = state.view === 'kanaQuiz';
+                const q = isKana ? state.kanaQuiz : state.quiz;
+                const progress = isKana ? 0 : ((state.usedQuizIds[`${state.language}-${q.mode}`]?.length || 0) / (state.words[state.language].length || 1) * 100);
+                const question = isKana ? (q.direction === 'toRomaji' ? (q.type === 'hiragana' ? q.currentKana.h : q.currentKana.k) : q.currentKana.r) : (q.mode === 'langToCn' ? q.currentWord.word : q.currentWord.translation);
+                const checkFn = isKana ? 'checkKanaAnswer' : 'checkAnswer';
+                const nextFn = isKana ? `startKanaQuiz('${q.type}', '${q.direction}')` : `startQuiz('${q.mode}')`;
+                const inputId = isKana ? 'kanaInput' : 'quizInput';
+                const btnId = isKana ? 'kanaCheckBtn' : 'quizCheckBtn';
+                const themeColor = isKana ? 'rose' : 'indigo';
+
+                app.innerHTML = `<div class="flex flex-col min-h-screen fade-in">${Header(isKana ? '50音挑戰' : '單字挑戰')}
+                <div class="flex-1 p-8 flex flex-col">
+                    ${!isKana ? `<div class="mb-10 w-full ${state.darkMode ? 'bg-slate-800' : 'bg-slate-100'} h-2 rounded-full overflow-hidden p-0.5"><div class="h-full bg-indigo-500 rounded-full transition-all duration-700" style="width: ${progress}%"></div></div>` : ''}
+                    <div class="mb-12 text-center">
+                        <div class="${state.darkMode ? 'bg-slate-800' : 'bg-slate-100'} p-12 rounded-[45px] border-2 ${state.darkMode ? 'border-slate-700' : 'border-slate-50'} shadow-inner">
+                            <h2 class="text-5xl font-black mb-8 tracking-tight">${question}</h2>
+                            <button onclick="speak('${isKana ? q.currentKana.h : q.currentWord.word}')" class="mx-auto flex items-center justify-center w-20 h-20 ${state.darkMode ? 'bg-slate-700 shadow-black/40' : 'bg-white'} shadow-xl rounded-[28px] text-${themeColor}-400 btn-active">
+                                <i data-lucide="volume-2" size="32"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="space-y-6 flex-1">
+                        <input id="${inputId}" oninput="document.getElementById('${btnId}').disabled = !this.value.trim()" ${q.showAnswer ? 'disabled' : ''} type="text" placeholder="在此輸入答案..." autofocus onkeydown="if(event.key==='Enter' && this.value.trim() && !${q.showAnswer}) ${checkFn}()" class="w-full p-7 rounded-[35px] border-[5px] text-center text-3xl font-black transition-all ${q.feedback === 'correct' ? 'border-green-400 bg-green-500/10' : q.feedback === 'wrong' ? 'border-red-400 bg-red-500/10 animate-shake' : (state.darkMode ? 'border-slate-700 bg-slate-800 text-white' : 'border-slate-100 bg-slate-100 focus:bg-white')}">
+                        ${q.showAnswer ? `<div class="p-8 rounded-[35px] bg-${q.feedback === 'correct' ? 'green-500' : 'rose-500'} text-white text-center shadow-xl slide-up"><p class="text-white/40 text-[10px] font-black mb-2 uppercase tracking-widest">正確解答</p><p class="text-4xl font-black tracking-tight">${isKana ? (q.direction === 'toRomaji' ? q.currentKana.r : (q.type === 'hiragana' ? q.currentKana.h : q.currentKana.k)) : (q.mode === 'langToCn' ? q.currentWord.translation : q.currentWord.word)}</p></div>` : ''}
+                    </div>
+                    <div class="pt-8">
+                        ${!q.showAnswer ? `<button id="${btnId}" onclick="${checkFn}()" disabled class="w-full py-6 ${state.darkMode ? 'bg-white text-slate-900' : 'bg-slate-900 text-white'} rounded-[30px] font-black text-xl btn-active disabled:opacity-20 shadow-xl">檢查答案</button>` : `<button onclick="${nextFn}" class="w-full py-6 bg-slate-800 text-white rounded-[30px] font-black text-xl flex items-center justify-center space-x-3 btn-active shadow-xl"><i data-lucide="arrow-right"></i><span>下一個</span></button>`}
+                    </div>
+                </div></div>`;
+            }
+            lucide.createIcons();
+        }
+
+        // 初始化
+        initAuth().catch(console.error);
+    </script>
+</body>
+</html>
